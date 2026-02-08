@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/aspirasi_model.dart';
 import '../../services/aspirasi_service.dart';
-import '../../services/kategori_service.dart';
 import '../../services/auth_service.dart';
 
 class AdminDashboard extends StatefulWidget {
@@ -12,29 +11,58 @@ class AdminDashboard extends StatefulWidget {
 }
 
 class _AdminDashboardState extends State<AdminDashboard> {
-  final AspirasiService _aspirasiService = AspirasiService();
-  final KategoriService _kategoriService = KategoriService();
   final AuthService _authService = AuthService();
 
+  // Fungsi untuk update status - lebih simple
   void _updateStatus(Aspirasi item, StatusLaporan newStatus) {
-    _aspirasiService.updateStatus(item.id, newStatus, item.tanggapan);
-    setState(() {});
+    setState(() {
+      item.status = newStatus;
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Status berhasil diupdate')),
     );
   }
 
+  // Fungsi untuk hapus aspirasi
+  void _hapusAspirasi(Aspirasi item) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Konfirmasi'),
+        content: const Text('Yakin ingin menghapus aspirasi ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                dataAspirasi.remove(item);
+              });
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Aspirasi berhasil dihapus')),
+              );
+            },
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final aspirasiList = _aspirasiService.getAll();
-    final totalAspirasi = aspirasiList.length;
-    final pending = aspirasiList.where((a) => a.status == StatusLaporan.pending).length;
-    final inProgress = aspirasiList.where((a) => a.status == StatusLaporan.inProgress).length;
-    final completed = aspirasiList.where((a) => a.status == StatusLaporan.completed).length;
+    // Hitung statistik
+    final total = dataAspirasi.length;
+    final pending = dataAspirasi.where((a) => a.status == StatusLaporan.pending).length;
+    final diproses = dataAspirasi.where((a) => a.status == StatusLaporan.inProgress).length;
+    final selesai = dataAspirasi.where((a) => a.status == StatusLaporan.completed).length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Admin Dashboard"),
+        title: const Text("Dashboard Admin"),
         backgroundColor: Colors.deepPurple,
         foregroundColor: Colors.white,
         actions: [
@@ -49,76 +77,61 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ),
       body: Column(
         children: [
-          Container(
+          // Statistik Cards
+          Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildStatCard('Total', totalAspirasi.toString(), Colors.deepPurple),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildStatCard('Pending', pending.toString(), Colors.orange),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildStatCard('Diproses', inProgress.toString(), Colors.blue),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildStatCard('Selesai', completed.toString(), Colors.green),
-                    ),
-                  ],
-                ),
+                Expanded(child: _buildStatCard('Total', total, Colors.deepPurple)),
+                const SizedBox(width: 8),
+                Expanded(child: _buildStatCard('Pending', pending, Colors.orange)),
+                const SizedBox(width: 8),
+                Expanded(child: _buildStatCard('Diproses', diproses, Colors.blue)),
+                const SizedBox(width: 8),
+                Expanded(child: _buildStatCard('Selesai', selesai, Colors.green)),
               ],
             ),
           ),
           const Divider(),
+          // List Aspirasi
           Expanded(
-            child: aspirasiList.isEmpty
+            child: dataAspirasi.isEmpty
                 ? const Center(child: Text('Belum ada aspirasi'))
                 : ListView.builder(
-                    itemCount: aspirasiList.length,
+                    itemCount: dataAspirasi.length,
                     itemBuilder: (context, index) {
-                      final item = aspirasiList[index];
-                      final kategori = _kategoriService.getById(item.idKategori);
-                      
+                      final item = dataAspirasi[index];
                       return Card(
-                        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        margin: const EdgeInsets.all(8),
                         child: ExpansionTile(
-                          leading: Icon(Icons.report, color: _warnaStatus(item.status)),
-                          title: Text(kategori?.nama ?? 'Kategori'),
-                          subtitle: Text("${item.lokasi} - ${_getStatusText(item.status)}"),
+                          leading: Icon(Icons.report, color: _getStatusColor(item.status)),
+                          title: Text('${item.kategori} - ${item.lokasi}'),
+                          subtitle: Text('NIS: ${item.nisSiswa} | ${_getStatusText(item.status)}'),
                           children: [
                             Padding(
-                              padding: const EdgeInsets.all(16.0),
+                              padding: const EdgeInsets.all(16),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text("NIS: ${item.nisSiswa}"),
-                                  const SizedBox(height: 8),
-                                  Text("Keterangan: ${item.keterangan}"),
+                                  Text('Keterangan: ${item.keterangan}'),
                                   const SizedBox(height: 16),
-                                  const Text("Update Status:", style: TextStyle(fontWeight: FontWeight.bold)),
-                                  const SizedBox(height: 8),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                                     children: [
                                       ElevatedButton(
                                         style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
                                         onPressed: () => _updateStatus(item, StatusLaporan.inProgress),
-                                        child: const Text("Proses", style: TextStyle(color: Colors.white)),
+                                        child: const Text('Proses', style: TextStyle(color: Colors.white)),
                                       ),
                                       ElevatedButton(
                                         style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
                                         onPressed: () => _updateStatus(item, StatusLaporan.completed),
-                                        child: const Text("Selesai", style: TextStyle(color: Colors.white)),
+                                        child: const Text('Selesai', style: TextStyle(color: Colors.white)),
+                                      ),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                                        onPressed: () => _hapusAspirasi(item),
+                                        child: const Text('Hapus', style: TextStyle(color: Colors.white)),
                                       ),
                                     ],
                                   )
@@ -136,35 +149,25 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  Widget _buildStatCard(String label, String value, Color color) {
+  Widget _buildStatCard(String label, int value, Color color) {
     return Card(
       color: color,
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(12),
         child: Column(
           children: [
             Text(
-              value,
-              style: const TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
+              '$value',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
             ),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white,
-              ),
-            ),
+            Text(label, style: const TextStyle(fontSize: 12, color: Colors.white)),
           ],
         ),
       ),
     );
   }
 
-  Color _warnaStatus(StatusLaporan status) {
+  Color _getStatusColor(StatusLaporan status) {
     switch (status) {
       case StatusLaporan.pending:
         return Colors.orange;

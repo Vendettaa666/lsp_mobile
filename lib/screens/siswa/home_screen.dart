@@ -9,12 +9,11 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authService = AuthService();
-    final aspirasiService = AspirasiService();
     final siswa = authService.currentSiswa;
     
-    // Hitung jumlah aspirasi siswa
+    // Hitung jumlah aspirasi siswa dari list global
     final jumlahAspirasi = siswa != null 
-        ? aspirasiService.getByNis(siswa.nis).length 
+        ? dataAspirasi.where((a) => a.nisSiswa == siswa.nis).length
         : 0;
 
     return Scaffold(

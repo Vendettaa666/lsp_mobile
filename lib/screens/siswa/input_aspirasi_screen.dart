@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/aspirasi_model.dart';
 import '../../services/aspirasi_service.dart';
-import '../../services/kategori_service.dart';
 import '../../services/auth_service.dart';
 
 class InputAspirasiScreen extends StatefulWidget {
@@ -15,17 +14,15 @@ class _InputAspirasiScreenState extends State<InputAspirasiScreen> {
   final _formKey = GlobalKey<FormState>();
   final _lokasiController = TextEditingController();
   final _keteranganController = TextEditingController();
-  final _inputFotoController = TextEditingController();
   
-  final AspirasiService _aspirasiService = AspirasiService();
-  final KategoriService _kategoriService = KategoriService();
   final AuthService _authService = AuthService();
   
-  int? _selectedKategoriId;
+  String? _selectedKategori;
+  final List<String> _kategoriList = ['Kebersihan', 'Fasilitas', 'Keamanan', 'Lainnya'];
 
   void _submit() {
     if (_formKey.currentState!.validate()) {
-      if (_selectedKategoriId == null) {
+      if (_selectedKategori == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Pilih kategori terlebih dahulu')),
         );
@@ -40,18 +37,16 @@ class _InputAspirasiScreenState extends State<InputAspirasiScreen> {
         return;
       }
 
-      final aspirasi = Aspirasi(
-        id: 0,
+      // Tambah ke list global
+      dataAspirasi.add(Aspirasi(
+        id: nextAspirasiId++,
         nisSiswa: siswa.nis,
-        idKategori: _selectedKategoriId!,
+        kategori: _selectedKategori!,
         lokasi: _lokasiController.text,
         keterangan: _keteranganController.text,
-        foto: _inputFotoController.text,
         tanggal: DateTime.now(),
         status: StatusLaporan.pending,
-      );
-
-      _aspirasiService.add(aspirasi);
+      ));
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Aspirasi berhasil dikirim')),
@@ -62,15 +57,13 @@ class _InputAspirasiScreenState extends State<InputAspirasiScreen> {
       _lokasiController.clear();
       _keteranganController.clear();
       setState(() {
-        _selectedKategoriId = null;
+        _selectedKategori = null;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final kategoriList = _kategoriService.getAll();
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Input Aspirasi'),
@@ -89,22 +82,22 @@ class _InputAspirasiScreenState extends State<InputAspirasiScreen> {
                 style: TextStyle(fontSize: 16),
               ),
               const SizedBox(height: 24),
-              DropdownButtonFormField<int>(
-                value: _selectedKategoriId,
+              DropdownButtonFormField<String>(
+                value: _selectedKategori,
                 decoration: const InputDecoration(
                   labelText: 'Kategori',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.category),
                 ),
-                items: kategoriList.map((kategori) {
+                items: _kategoriList.map((kategori) {
                   return DropdownMenuItem(
-                    value: kategori.id,
-                    child: Text(kategori.nama),
+                    value: kategori,
+                    child: Text(kategori),
                   );
                 }).toList(),
                 onChanged: (value) {
                   setState(() {
-                    _selectedKategoriId = value;
+                    _selectedKategori = value;
                   });
                 },
                 validator: (value) {
